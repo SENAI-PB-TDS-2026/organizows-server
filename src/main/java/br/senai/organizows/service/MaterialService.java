@@ -33,9 +33,11 @@ public class MaterialService {
 
     private static final String NUMERO = "[0-9]+(?:[.,][0-9]+)?";
     private static final String UNIDADE_ELETRICA = "[kMmµμun]?(?:Ω|W|V|A|Hz|F|H)";
+    private static final String IDENTIFICADOR_MODELO =
+            "(?=[\\p{L}0-9_-]*\\p{L})(?=[\\p{L}0-9_-]*[0-9])[\\p{L}0-9]+(?:[-_][\\p{L}0-9]+)*";
     private static final Pattern TERMOS_BUSCA = Pattern.compile(
             "(?<![\\p{L}\\p{N}])(?<medida>" + NUMERO + ")\\s*(?<unidade>" + UNIDADE_ELETRICA
-                    + ")(?![\\p{L}\\p{N}])|(?<numero>" + NUMERO + ")|\\p{L}+",
+                    + ")(?![\\p{L}\\p{N}])|" + IDENTIFICADOR_MODELO + "|(?<numero>" + NUMERO + ")|\\p{L}+",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private final MaterialRepository materialRepository;
@@ -123,7 +125,7 @@ public class MaterialService {
             String unidade = matcher.group("unidade");
             String numero = matcher.group("numero");
             if (unidade != null) {
-                String unidadeNormalizada = unidade.toLowerCase(Locale.ROOT);
+                String unidadeNormalizada = unidade.toLowerCase(Locale.ROOT).replace('µ', 'μ');
                 // M e m representam prefixos diferentes no SI.
                 if (unidade.startsWith("M")) {
                     unidadeNormalizada = "M" + unidadeNormalizada.substring(1);
