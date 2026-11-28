@@ -31,13 +31,13 @@ import java.util.stream.Stream;
 @Transactional(readOnly = true)
 public class MaterialService {
 
-    private static final String NUMERO = "[0-9]+(?:[.,][0-9]+)?";
+    private static final String NUMERO = "[0-9]++(?:[.,][0-9]++)?+";
     private static final String UNIDADE_ELETRICA = "[kMmµμun]?(?:Ω|W|V|A|Hz|F|H)";
     private static final String IDENTIFICADOR_MODELO =
-            "(?=[\\p{L}0-9_-]*\\p{L})(?=[\\p{L}0-9_-]*[0-9])[\\p{L}0-9]+(?:[-_][\\p{L}0-9]+)*";
+            "(?=[\\p{L}0-9])(?=[0-9_-]*+\\p{L})(?=[\\p{L}_-]*+[0-9])[\\p{L}0-9]++(?:[-_][\\p{L}0-9]++)*+";
     private static final Pattern TERMOS_BUSCA = Pattern.compile(
-            "(?<![\\p{L}\\p{N}])(?<medida>" + NUMERO + ")\\s*(?<unidade>" + UNIDADE_ELETRICA
-                    + ")(?![\\p{L}\\p{N}])|" + IDENTIFICADOR_MODELO + "|(?<numero>" + NUMERO + ")|\\p{L}+",
+            "(?<![\\p{L}\\p{N}])(?<medida>" + NUMERO + ")\\s*+(?<unidade>" + UNIDADE_ELETRICA
+                    + ")(?![\\p{L}\\p{N}])|" + IDENTIFICADOR_MODELO + "|(?<numero>" + NUMERO + ")|\\p{L}++",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private final MaterialRepository materialRepository;
