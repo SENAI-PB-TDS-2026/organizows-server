@@ -72,6 +72,8 @@ A `develop` no commit `ba5ccae` iniciou com Java 25.0.1, H2 2.4.240 em arquivo d
 | 3 | `V3__add_quantidade_material.sql` | `TRUE` |
 | 4 | `V4__add_material_technical_attributes.sql` | `TRUE` |
 
+Na mesma base, repeti o cenário com o perfil dev, H2 vazio e Flyway desativado. O Maven encerrou com código 1 e o Hibernate registrou `Schema validation: missing table [localizacao]`.
+
 ## Evidências de 19/11/2026
 
 Ambiente local com Windows, JDK 25.0.2 e H2 2.4.240. A referência `origin/develop` (`0e870cb`) foi compilada com o Maven Wrapper em uma cópia isolada. A aplicação foi iniciada pela JVM e as consultas foram executadas no H2 Shell.
