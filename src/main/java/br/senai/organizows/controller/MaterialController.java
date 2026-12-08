@@ -101,7 +101,7 @@ public class MaterialController {
     @PutMapping("/{id}")
     @Operation(
             summary = "Atualizar material",
-            description = "Atualiza os dados cadastrais do material. Os campos do DTO são validados como obrigatórios pelo serviço.",
+            description = "Atualiza os dados cadastrais do material. Código, nome, descrição, grupo, categoria, status, localização e quantidade mínima são obrigatórios. Características, modelo, especificações técnicas e subgrupo são opcionais. A quantidade disponível é preservada e deve ser alterada pelos endpoints de ajuste de saldo.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "Dados atualizados do material.",
                     required = true,
@@ -188,7 +188,14 @@ public class MaterialController {
     }
 
     @GetMapping("/localizacao/{localId}")
-    public ResponseEntity<ApiResponse<List<MaterialResponseDTO>>> listarPorLocalizacao(@PathVariable Long localId) {
+    @Operation(summary = "Listar materiais por localização", description = "Retorna os materiais associados à localização informada. Uma localização existente sem materiais retorna uma lista vazia.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Materiais da localização retornados"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "ID da localização inválido", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Localização não encontrada", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    public ResponseEntity<ApiResponse<List<MaterialResponseDTO>>> listarPorLocalizacao(
+            @Parameter(description = "ID numérico da localização", example = "1") @PathVariable Long localId) {
         return ResponseEntity.ok(ApiResponse.success(materialService.listarPorLocalizacao(localId)));
     }
 }
