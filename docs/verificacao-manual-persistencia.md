@@ -11,7 +11,7 @@ $env:SPRING_PROFILES_ACTIVE = 'h2'
 .\mvnw.cmd spring-boot:run
 ```
 
-Procure nos logs a conexão com `jdbc:h2:mem:organizows`, a aplicação da migração `1 - create table localizacao` e a mensagem `Started OrganizowsApplication`. Para usar o perfil `dev`, encerre a aplicação com Ctrl+C e repita o comando com `$env:SPRING_PROFILES_ACTIVE = 'dev'`. Nesse perfil, a URL padrão é `jdbc:h2:mem:organizows_dev`.
+Procure nos logs a conexão com `jdbc:h2:mem:organizows`, a aplicação das migrações presentes em `src/main/resources/db/migration` na base em validação e a mensagem `Started OrganizowsApplication`. Para usar o perfil `dev`, encerre a aplicação com Ctrl+C e repita o comando com `$env:SPRING_PROFILES_ACTIVE = 'dev'`. Nesse perfil, a URL padrão é `jdbc:h2:mem:organizows_dev`.
 
 Em outro terminal, consulte o endpoint existente. Em um banco novo, a resposta é HTTP 200 com `data: []`.
 
@@ -33,14 +33,14 @@ $env:DEV_DB_URL = $url
 .\mvnw.cmd spring-boot:run
 ```
 
-Confirme a aplicação da V1 e encerre com Ctrl+C para liberar o arquivo. Se repetir a inicialização com a mesma URL, o Flyway deve informar que o esquema está atualizado. Encerre novamente antes de abrir o H2 Shell. No mesmo terminal, use o JAR do H2 resolvido pelo Maven Wrapper nesta versão da base. Se o Maven usar um repositório local personalizado, ajuste o caminho do JAR.
+Confirme a aplicação das migrações da base e encerre com Ctrl+C para liberar o arquivo. Se repetir a inicialização com a mesma URL, o Flyway deve informar que o esquema está atualizado. Encerre novamente antes de abrir o H2 Shell. No mesmo terminal, use o JAR do H2 resolvido pelo Maven Wrapper nesta versão da base. Se o Maven usar um repositório local personalizado, ajuste o caminho do JAR.
 
 ```powershell
 $h2Jar = Join-Path $env:USERPROFILE '.m2/repository/com/h2database/h2/2.4.240/h2-2.4.240.jar'
 java -cp $h2Jar org.h2.tools.Shell -url "$url;IFEXISTS=TRUE" -user sa -password '""'
 ```
 
-No prompt `sql>`, execute as consultas abaixo. A lista deve conter `LOCALIZACAO` e `flyway_schema_history`. A V1 deve aparecer com `success = TRUE`. O Flyway também pode registrar uma linha interna com versão nula.
+No prompt `sql>`, execute as consultas abaixo. Na `develop` validada em 08/12/2026, a lista contém `LOCALIZACAO`, `MATERIAL` e `flyway_schema_history`. Compare o histórico com os scripts da base usada. Cada migração aplicada deve aparecer com `success = TRUE`. O Flyway também pode registrar uma linha interna com versão nula.
 
 ```sql
 SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
@@ -60,6 +60,17 @@ Execute cada cenário com a aplicação parada e o perfil `dev` ativo. As altera
 - **URL aponta para um banco inexistente e bloqueia sua criação.** Defina `$env:DEV_DB_URL = 'jdbc:h2:mem:scrum77_ausente;IFEXISTS=TRUE'` e execute `.\mvnw.cmd spring-boot:run`. A conexão falha com `Database "mem:scrum77_ausente" not found` (`90146-240`). Remova `DEV_DB_URL` do ambiente para voltar ao padrão.
 
 Use `Remove-Item Env:NOME_DA_VARIAVEL -ErrorAction SilentlyContinue` para desfazer as sobrescritas acima. Se o Flyway relatar divergência no histórico de um banco já migrado, registre a URL sem credenciais, a versão e a mensagem completa. Confira o histórico e o script versionado antes de decidir como corrigir o banco. Preserve as migrações já aplicadas.
+
+## Evidências de 08/12/2026
+
+A `develop` no commit `ba5ccae` iniciou com Java 25.0.1, H2 2.4.240 em arquivo descartável e perfil `dev`. A consulta `GET /api/v1/localizacoes` retornou HTTP 200 com `data: []`. Após encerrar a aplicação, o H2 Shell confirmou as tabelas `LOCALIZACAO`, `MATERIAL` e `flyway_schema_history`.
+
+| Versão | Script | Sucesso |
+| --- | --- | --- |
+| 1 | `V1__create_table_localizacao.sql` | `TRUE` |
+| 2 | `V2__create_table_material.sql` | `TRUE` |
+| 3 | `V3__add_quantidade_material.sql` | `TRUE` |
+| 4 | `V4__add_material_technical_attributes.sql` | `TRUE` |
 
 ## Evidências de 19/11/2026
 
