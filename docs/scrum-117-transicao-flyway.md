@@ -33,4 +33,12 @@ Antes de reservar uma versão, conferir a `develop` atualizada e os PRs abertos 
 
 A `origin/develop` no commit `585903a` contém os quatro arquivos legados da tabela. O [PR #11](https://github.com/SENAI-PB-TI-2026/organizows-server/pull/11) está aberto e o [PR #47](https://github.com/SENAI-PB-TI-2026/organizows-server/pull/47) propõe `V5__add_material_image_url.sql`. A consulta do GitHub atingiu o limite de requisições antes de concluir o inventário dos demais PRs. Se a migration do PR #47 entrar primeiro, atualizar a tabela de equivalência e rever a proposta de reserva para a SCRUM-26.
 
-O inventário de ambientes, os ensaios de H2 e PostgreSQL, a comunicação da reserva aos autores e a aprovação docente continuam pendentes.
+## Decisão docente e ensaio de 08/12/2026
+
+A decisão de 03/12 registrada no SCRUM-117 autoriza a transição para o ambiente didático, que usa H2 em memória. Nesse ambiente, reiniciar com um banco vazio é suficiente. O inventário e o plano de transferência acima passam a valer somente se aparecer um ambiente persistente com dados a preservar. Qualquer intervenção nesse ambiente exige autorização específica.
+
+Em uma cópia descartável da `develop` no commit `ba5ccae`, os quatro scripts foram renomeados conforme a tabela. O SHA-256 de cada par foi idêntico. Com Java 25.0.1 e o perfil `h2`, o Flyway validou e aplicou as versões 1.0, 1.1, 1.2 e 1.3 nessa ordem em um esquema vazio. O Hibernate validou o esquema, a aplicação iniciou e `GET /api/v1/localizacoes` retornou HTTP 200 com `data: []`. A aplicação foi encerrada após a consulta.
+
+Para reproduzir, use uma cópia de `develop` e confira se ela contém exatamente as quatro versões legadas da tabela. Renomeie apenas os arquivos da cópia, compare os hashes de origem e destino com `Get-FileHash` e execute `.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=h2'`. Restrinja o endereço a `127.0.0.1` e use um banco novo em memória.
+
+A reserva proposta para SCRUM-26 continua sendo `V1.4__create_table_movimentacao.sql`, condicionada à ordem de integração. Os scripts da branch publicada foram preservados. O ensaio cobriu H2, e o check docente de histórico deve ser conferido no PR de renumeração. A execução desse check e a validação complementar em PostgreSQL não foram realizadas neste ensaio.
