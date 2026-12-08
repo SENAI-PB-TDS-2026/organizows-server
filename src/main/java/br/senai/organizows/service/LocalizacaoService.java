@@ -1,17 +1,21 @@
 package br.senai.organizows.service;
 
+import br.senai.organizows.dto.localizacao.ImpedimentosExclusaoResponseDTO;
 import br.senai.organizows.dto.localizacao.LocalizacaoRequestDTO;
 import br.senai.organizows.dto.localizacao.LocalizacaoResponseDTO;
 import br.senai.organizows.exception.CodigoLocalizacaoDuplicadoException;
 import br.senai.organizows.exception.HierarquiaInvalidaException;
+import br.senai.organizows.exception.LocalizacaoComMateriaisException;
 import br.senai.organizows.exception.ResourceNotFoundException;
 import br.senai.organizows.model.Localizacao;
 import br.senai.organizows.repository.LocalizacaoRepository;
+import br.senai.organizows.repository.MaterialRepository;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -22,16 +26,18 @@ import java.util.Set;
 public class LocalizacaoService {
 
     private final LocalizacaoRepository localizacaoRepository;
+    private final MaterialRepository materialRepository;
 
-    public LocalizacaoService(LocalizacaoRepository localizacaoRepository) {
+    public LocalizacaoService(LocalizacaoRepository localizacaoRepository, MaterialRepository materialRepository) {
         this.localizacaoRepository = localizacaoRepository;
+        this.materialRepository = materialRepository;
     }
 
     public Localizacao salvar(Localizacao localizacao) {
         validarCodigoUnico(localizacao);
         validarHierarquia(localizacao);
         try {
-            return localizacaoRepository.save(localizacao);
+            return localizacaoRepository.saveAndFlush(localizacao);
         } catch (DataIntegrityViolationException ex) {
             if (isViolacaoRestricaoCodigo(ex)) {
                 throw new CodigoLocalizacaoDuplicadoException(
@@ -96,6 +102,8 @@ public class LocalizacaoService {
                     .orElseThrow(() -> new ResourceNotFoundException("Localização pai não encontrada com ID: " + dto.getLocalPaiId()));
         }
 
+        validarCodigoUnico(Localizacao.builder().id(existente.getId()).codigo(dto.getCodigo()).build());
+
         existente.setCodigo(dto.getCodigo());
         existente.setNome(dto.getNome());
         existente.setTipo(dto.getTipo());
@@ -106,32 +114,97 @@ public class LocalizacaoService {
         return LocalizacaoResponseDTO.fromEntity(salva);
     }
 
+    @Transactional(readOnly = true)
+    public ImpedimentosExclusaoResponseDTO consultarImpedimentosExclusao(Long id) {
+        validarExistencia(id);
+        List<String> motivos = new ArrayList<>();
+        if (possuiFilhas(id)) {
+            motivos.add("POSSUI_LOCALIZACOES_FILHAS");
+        }
+        if (possuiMateriais(id)) {
+            motivos.add("POSSUI_MATERIAIS_ASSOCIADOS");
+        }
+        return new ImpedimentosExclusaoResponseDTO(motivos.isEmpty(), motivos);
+    }
+
     public void excluir(Long id) {
+        validarExistencia(id);
+        if (possuiFilhas(id)) {
+            throw new br.senai.organizows.exception.LocalizacaoComFilhosException("Localização possui filhas e não pode ser excluída");
+        }
+        if (possuiMateriais(id)) {
+            throw new LocalizacaoComMateriaisException("Localização possui materiais associados e não pode ser excluída");
+        }
+        localizacaoRepository.deleteById(id);
+    }
+
+    private void validarExistencia(Long id) {
         if (!localizacaoRepository.existsById(id)) {
             throw new ResourceNotFoundException("Localização não encontrada com ID: " + id);
         }
-        localizacaoRepository.deleteById(id);
+    }
+
+    private boolean possuiFilhas(Long id) {
+        return localizacaoRepository.existsByLocalPaiId(id);
+    }
+
+    private boolean possuiMateriais(Long id) {
+        return materialRepository.existsByLocalizacaoId(id);
     }
 
     @Transactional(readOnly = true)
     public String obterEnderecoCompleto(Long id) {
         Localizacao localizacao = localizacaoRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Localização não encontrada com id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Localização não encontrada com id: " + id));
         return localizacao.getEnderecoCompleto();
     }
 
     @Transactional(readOnly = true)
     public String obterEnderecoCompleto(Long id, String separador) {
         Localizacao localizacao = localizacaoRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Localização não encontrada com id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Localização não encontrada com id: " + id));
         return localizacao.getEnderecoCompleto(separador);
     }
 
     @Transactional(readOnly = true)
     public List<Localizacao> obterCaminhoHierarquia(Long id) {
         Localizacao localizacao = localizacaoRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Localização não encontrada com id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Localização não encontrada com id: " + id));
         return localizacao.getCaminhoHierarquia();
+    }
+
+    // DTOs montados dentro da transação para evitar LazyInitializationException.
+    @Transactional(readOnly = true)
+    public Optional<LocalizacaoResponseDTO> buscarPorIdDTO(Long id) {
+        return localizacaoRepository.findById(id).map(LocalizacaoResponseDTO::fromEntity);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<LocalizacaoResponseDTO> buscarPorCodigoDTO(String codigo) {
+        return localizacaoRepository.findByCodigo(codigo).map(LocalizacaoResponseDTO::fromEntity);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LocalizacaoResponseDTO> listarTodasDTO() {
+        return localizacaoRepository.findAll().stream().map(LocalizacaoResponseDTO::fromEntity).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<LocalizacaoResponseDTO> listarRaizesDTO() {
+        return localizacaoRepository.findByLocalPaiIsNull().stream().map(LocalizacaoResponseDTO::fromEntity).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<LocalizacaoResponseDTO> listarFilhasDTO(Long localPaiId) {
+        validarExistencia(localPaiId);
+        return localizacaoRepository.findByLocalPaiId(localPaiId).stream().map(LocalizacaoResponseDTO::fromEntity).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<LocalizacaoResponseDTO> obterCaminhoDTO(Long id) {
+        Localizacao localizacao = localizacaoRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Localização não encontrada com id: " + id));
+        return localizacao.getCaminhoHierarquia().stream().map(LocalizacaoResponseDTO::fromEntity).toList();
     }
 
     private void validarCodigoUnico(Localizacao localizacao) {
