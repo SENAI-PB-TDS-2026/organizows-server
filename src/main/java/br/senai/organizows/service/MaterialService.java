@@ -33,8 +33,11 @@ public class MaterialService {
 
     private static final String NUMERO = "[0-9]++(?:[.,][0-9]++)?+";
     private static final String UNIDADE_ELETRICA = "[kMmµμun]?(?:Ω|W|V|A|Hz|F|H)";
+    private static final Pattern UNIDADE_ISOLADA = Pattern.compile(UNIDADE_ELETRICA,
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final String IDENTIFICADOR_MODELO =
-            "(?=[\\p{L}0-9])(?=[0-9_-]*+\\p{L})(?=[\\p{L}_-]*+[0-9])[\\p{L}0-9]++(?:[-_][\\p{L}0-9]++)*+";
+            "(?<![\\p{L}0-9_-])(?=[\\p{L}0-9])(?=[0-9_-]*+\\p{L})"
+                    + "(?=[\\p{L}_-]*+[0-9])[\\p{L}0-9]++(?:[-_][\\p{L}0-9]++)*+";
     private static final Pattern TERMOS_BUSCA = Pattern.compile(
             "(?<![\\p{L}\\p{N}])(?<medida>" + NUMERO + ")\\s*+(?<unidade>" + UNIDADE_ELETRICA
                     + ")(?![\\p{L}\\p{N}])|" + IDENTIFICADOR_MODELO + "|(?<numero>" + NUMERO + ")|\\p{L}++",
@@ -125,19 +128,22 @@ public class MaterialService {
             String unidade = matcher.group("unidade");
             String numero = matcher.group("numero");
             if (unidade != null) {
-                String unidadeNormalizada = unidade.toLowerCase(Locale.ROOT).replace('µ', 'μ');
-                // M e m representam prefixos diferentes no SI.
-                if (unidade.startsWith("M")) {
-                    unidadeNormalizada = "M" + unidadeNormalizada.substring(1);
-                }
-                termos.add(normalizarNumero(matcher.group("medida")) + " " + unidadeNormalizada);
+                termos.add(normalizarNumero(matcher.group("medida")) + " " + normalizarUnidade(unidade));
             } else if (numero != null) {
                 termos.add(normalizarNumero(numero));
             } else {
-                termos.add(matcher.group().toLowerCase(Locale.ROOT));
+                String termo = matcher.group();
+                termos.add(UNIDADE_ISOLADA.matcher(termo).matches()
+                        ? normalizarUnidade(termo) : termo.toLowerCase(Locale.ROOT));
             }
         }
         return termos;
+    }
+
+    private String normalizarUnidade(String unidade) {
+        String normalizada = unidade.toLowerCase(Locale.ROOT).replace('µ', 'μ');
+        // M e m representam prefixos diferentes no SI.
+        return unidade.startsWith("M") ? "M" + normalizada.substring(1) : normalizada;
     }
 
     private String normalizarNumero(String numero) {
